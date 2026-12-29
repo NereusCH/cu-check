@@ -124,6 +124,17 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
 .progress { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
 .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .v-leer .row { margin-top: 8px; }
+.v-info { background: var(--info-bg); border-color: var(--info); } .v-info .tag { color: var(--info); }
+.v-unklar { background: var(--surface); border-color: var(--muted); } .v-unklar .tag { color: var(--ink); }
+.verdict .tag-s { font-size: 1.2rem; } .verdict .btn { align-self: flex-start; margin-top: 8px; }
+.p-leer { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.pills { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.switch { display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; min-height: 46px; }
+.switch small { display: block; color: var(--muted); }
+.switch input { appearance: none; flex: none; width: 54px; height: 32px; margin: 0; border-radius: 99px; background: var(--muted); position: relative; cursor: pointer; }
+.switch input::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); }
+.switch input:checked { background: var(--accent); } .switch input:checked::after { left: 26px; }
+.switch input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .cropwrap { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 10px; overflow: hidden; line-height: 0; }
 .cropwrap canvas { width: 100%; height: auto; display: block; }
 .v-med { background: var(--info-bg); border-color: var(--info); } .v-med .tag { color: var(--info); font-size: 1.35rem; }
@@ -136,6 +147,14 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     <h1>CU-Einkaufscheck</h1>
     <p class="sub">Strichcode scannen und sehen, ob ein Produkt zu den Ernährungsempfehlungen bei Colitis ulcerosa passt.</p>
   </header>
+
+  <section class="panel" aria-labelledby="h-set">
+    <h2 id="h-set">Einstellungen für dieses Handy</h2>
+    <label class="switch" for="setLaktose"><span><strong>Laktosewarnung</strong><small>Milch, Rahm, Molke, Milchzucker usw.</small></span><input type="checkbox" role="switch" id="setLaktose"></label>
+    <p class="hint" id="lacInfo" hidden>Für Laktoseintoleranz. <strong>Nicht geeignet bei Milchallergie:</strong> Dort sind auch Milcheiweiss, laktosefreie Milchprodukte und Spuren wichtig.</p>
+    <label class="switch" for="setFodmap"><span><strong>FODMAP-Hinweise</strong><small>Zwiebeln, Knoblauch, Honig, Zuckeralkohole usw.</small></span><input type="checkbox" role="switch" id="setFodmap"></label>
+    <p class="hint" id="offInfo" hidden></p>
+  </section>
 
   <section class="panel" aria-labelledby="h-scan">
     <h2 id="h-scan">Produkt prüfen</h2>
@@ -165,6 +184,11 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     <p class="hint">Oder die Texterkennung dieser App nutzen (etwas ungenauer):</p>
     <label class="btn ghost" for="ocrFoto">Zutatenliste fotografieren</label>
     <input class="sr-only" type="file" id="ocrFoto" accept="image/*" capture="environment">
+  </section>
+
+  <section class="panel bind" id="bindBox" hidden>
+    <p class="hint">Das nächste Foto oder der nächste Text wird unter Strichcode <strong id="bindCode"></strong> gespeichert.</p>
+    <button class="btn ghost" id="bindOff" type="button">Anderes Produkt prüfen</button>
   </section>
 
   <section class="panel" id="cropView" hidden aria-labelledby="h-crop">
@@ -223,7 +247,8 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     <p>Kein Ersatz für ärztliche Beratung oder Ernährungsberatung. Die Verträglichkeit ist individuell. Geprüft wird nur die Zutatenliste.</p>
     <p>Produktdaten: <a href="https://openfoodfacts.org">Open Food Facts</a>, von Freiwilligen erfasst. Texterkennung: Tesseract, läuft direkt auf dem Handy. Bitte im Zweifel mit der Packung vergleichen.</p>
     <p>Grundlagen: <a href="https://discovery.dundee.ac.uk/ws/files/153439865/jjaf122.pdf">ECCO-Konsensus Ernährung bei CED (2025)</a>, IOIBD-Empfehlungen zu Zusatzstoffen, <a href="https://community.the-hospitalist.org/content/dietary-trial-shows-benefits-low-emulsifier-diet-crohns-disease">ADDapt-Studie zu Emulgatoren</a>.</p>
-    <p>Version 4</p>
+    <p>Laktose: <a href="https://help.migros.ch/dam/jcr:6d4c25be-af4c-4a3b-9c95-8d636329dfb4/231010-Laktose-DE.pdf">Merkblatt Migros und aha!</a>, Swissmilk.</p>
+    <p>Version 6</p>
   </footer>
 </main>
 
@@ -240,53 +265,53 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
   const RULES = [
     { id: "carrageen", level: "rot", label: "Carrageen",
       why: "Einer der drei Emulgatoren aus der ADDapt-Studie. Die IOIBD empfiehlt, ihn zu meiden.",
-      codes: ["407", "407a"], words: ["carrage+n", "carragh[ée]nan", "eucheuma"] },
+      codes: ["407", "407a"], words: ["[ck]arr?agh?e+n", "carragh?[ée]nan", "eucheuma"] },
     { id: "cmc", level: "rot", label: "Carboxymethylcellulose (CMC)",
       why: "In der ADDapt-Studie untersucht. Schädigt in Studien die Schleimschicht des Darms.",
-      codes: ["466", "468", "469"], words: ["carboxym[ée]thyl", "cellulosegummi", "cellulose-gummi"] },
+      codes: ["466", "468", "469"], words: ["carboxym[ée]thyl", "cellulosegummi", "cellulose-gummi", "carbossimetil", "cellulose gum"] },
     { id: "polysorbat", level: "rot", label: "Polysorbate",
       why: "Polysorbat 80 wurde in der ADDapt-Studie untersucht.",
-      codes: ["432", "433", "434", "435", "436"], words: ["polysorbat"] },
+      codes: ["432", "433", "434", "435", "436"], words: ["pol[yi]sorbat"] },
     { id: "titandioxid", level: "rot", label: "Titandioxid",
       why: "Die IOIBD empfiehlt, Lebensmittel mit Titandioxid zu reduzieren.",
-      codes: ["171"], words: ["titandioxid", "dioxyde de titane"] },
+      codes: ["171"], words: ["titandioxid", "dioxyde de titane", "titanium dioxide", "biossido di titanio"] },
     { id: "transfett", level: "rot", label: "Gehärtete Fette (Transfette)",
       why: "Die IOIBD empfiehlt, Transfette zu meiden.",
-      codes: [], words: ["geh[äa]rtet", "teilgeh[äa]rtet", "(?<!non )hydrog[ée]n[ée]", "hydrogenated"] },
+      codes: [], words: ["(?<!nicht )(?<!un)geh[äa]rtet", "teilgeh[äa]rtet", "(?<!non )hydrog[ée]n[ée]", "(?<!non-)(?<!non )hydrogenated", "(?<!non )idrogenat"] },
 
     { id: "emulgator", level: "orange", label: "Weitere Emulgatoren",
       why: "Die IOIBD empfiehlt, Emulgatoren generell zu reduzieren. Für diese Stoffe gibt es weniger direkte Studien.",
       codes: ["471", "472", "472a", "472b", "472c", "472d", "472e", "472f", "473", "474", "475", "476", "477", "481", "482", "491", "492", "493", "494", "495"],
-      words: ["~diglycerid", "~diglycérid", "~monoglycerid", "stearoyl", "sorbitan", "zuckerester", "polyglycerin", "polyglycérol"] },
+      words: ["~diglycerid", "~diglycérid", "~monoglycerid", "stearoyl", "sorbitan", "zuckerester", "polyglycerin", "polyglycérol", "mono- und diglyzerid", "~digliceridi", "~diglycerides"] },
     { id: "emulgator_allg", level: "orange", label: "Emulgator (nicht näher bezeichnet)",
       why: "Auf der Packung steht «Emulgator», aber nicht welcher. Im Zweifel lieber ein Produkt ohne wählen.",
       fallback: ["carrageen", "cmc", "polysorbat", "emulgator", "lecithin"],
-      codes: [], words: ["emulgator", "[ée]mulsifiant"] },
+      codes: [], words: ["emulgator", "[ée]mulsifiant", "emulsionant", "emulsifier"] },
     { id: "verdickung", level: "orange", label: "Verdickungs- und Geliermittel",
       why: "Die IOIBD empfiehlt, Verdickungsmittel zu reduzieren. Die Datenlage ist schwächer als bei Emulgatoren.",
-      codes: ["400", "401", "402", "403", "404", "405", "406", "410", "412", "413", "414", "415", "416", "417", "418", "460", "461", "462", "463", "464", "465", "1404", "1410", "1412", "1413", "1414", "1420", "1422", "1440", "1442", "1450", "1451", "1452"],
-      words: ["xanthan", "guarkern", "guar" + E, "gomme de guar", "johannisbrotkern", "caroube", "gummi arabicum", "gomme arabique", "akaziengummi", "gellan", "alginat", "agar" + E, "agar-agar", "traganth", "karaya", "tarakern", "methylcellulose", "m[ée]thylcellulose", "hydroxypropyl", "modifizierte st[äa]rke", "amidon modifi", "verdickungsmittel", "geliermittel", "[ée]paississant", "g[ée]lifiant"] },
+      codes: ["400", "401", "402", "403", "404", "405", "406", "410", "412", "413", "414", "415", "416", "417", "418", "425", "460", "461", "462", "463", "464", "465", "1404", "1410", "1412", "1413", "1414", "1420", "1422", "1440", "1442", "1450", "1451", "1452"],
+      words: ["xanthan", "guarkern", "guar" + E, "gomme de guar", "johannisbrotkern", "caroube", "gummi arabicum", "gomme arabique", "akaziengummi", "gellan", "alginat", "agar" + E, "agar-agar", "traganth", "karaya", "tarakern", "methylcellulose", "m[ée]thylcellulose", "hydroxypropyl", "modifizierte[rsn]? [a-zäöü]*st[äa]rke", "amidon[^,;.()]{0,30} modifi", "amido[^,;.()]{0,30} modificat", "modified [a-z ]{0,20}starch", "cellulose" + E, "zellulose" + E, "konjak", "konjac", "verdickungsmittel", "geliermittel", "[ée]paississant", "g[ée]lifiant", "addensant", "gelificant", "thickener", "gelling agent", "gomma di", "farina di semi di carrube", "gum arabic", "locust bean"] },
     { id: "stabilisator_allg", level: "orange", label: "Stabilisator (nicht näher bezeichnet)",
       why: "Stabilisatoren sind oft Verdickungsmittel. Ohne genaue Angabe lässt sich das nicht prüfen.",
       fallback: ["verdickung", "carrageen", "cmc"],
-      codes: [], words: ["stabilisator", "stabilisant"] },
+      codes: [], words: ["stabilisator", "stabilisant", "stabilizzant", "stabili[sz]er"] },
     { id: "sulfit", level: "orange", label: "Sulfite",
       why: "Die IOIBD empfiehlt, verarbeitete Lebensmittel mit Sulfiten zu reduzieren.",
       codes: ["220", "221", "222", "223", "224", "225", "226", "227", "228"],
-      words: ["~sulfit", "~sulphit", "schwefeldioxid", "schweflige", "anhydride sulfureux"] },
+      words: ["~sulfit", "~sulphit", "schwefeldioxid", "schweflige", "anhydride sulfureux", "~solfit", "anidride solforosa", "sulphur dioxide", "sulfur dioxide"] },
     { id: "maltodextrin", level: "orange", label: "Maltodextrin",
       why: "Die IOIBD empfiehlt, Maltodextrin einzuschränken.",
-      codes: [], words: ["maltodextrin"] },
+      codes: [], words: ["maltodextrin", "maltodestrin"] },
     { id: "suessstoff", level: "orange", label: "Künstliche Süssstoffe",
       why: "Die IOIBD empfiehlt, künstliche Süssstoffe einzuschränken.",
       codes: ["950", "951", "952", "954", "955", "961", "962", "969"],
-      words: ["acesulfam", "aspartam", "cyclamat", "saccharin", "sucralos", "neotam", "advantam", "~s[üu]ssstoff", "~s[üu]ßstoff", "[ée]dulcorant"] },
+      words: ["acesulfam", "aspartam", "cyclamat", "saccharin", "sucralos", "neotam", "advantam", "~s[üu]ssstoff", "~s[üu]ßstoff", "[ée]dulcorant", "edulcorant", "sweetener"] },
     { id: "rotfleisch", level: "orange", label: "Rotes Fleisch",
       why: "Der ECCO-Konsensus empfiehlt bei Colitis ulcerosa in Remission, rotes Fleisch einzuschränken.",
-      codes: [], words: ["rind(?!e" + E + ")", "schwein", "kalb", "lamm", "schaffleisch", "ziegenfleisch", "pferd", "hirsch", "wildfleisch", "reh" + E, "rehfleisch", "b(?:oe|œ)uf", "porc" + E, "veau" + E, "agneau"] },
+      codes: [], words: ["rind(?!e" + E + ")", "schwein", "kalb", "lamm", "schaffleisch", "ziegenfleisch", "pferd(?!ebohn)", "hirsch(?!horn)", "wildfleisch", "reh" + E, "rehfleisch", "b(?:oe|œ)uf", "porc" + E, "veau" + E, "agneau", "maiale", "suino", "manzo", "bovin[oa]", "vitello", "agnello", "pork" + E, "beef" + E, "veal" + E, "lamb" + E] },
     { id: "wurstwaren", level: "orange", label: "Verarbeitetes Fleisch",
       why: "Wurst, Schinken und Speck gelten als ungünstiger als frisches Fleisch. ECCO empfiehlt bei CU, rotes und verarbeitetes Fleisch einzuschränken.",
-      codes: [], words: ["~speck", "~schinken", "~salami", "~wurst", "~w[üu]rst", "~cervelat", "~servela", "b[üu]ndnerfleisch", "trockenfleisch", "mostbr[öo]ckli", "landj[äa]ger", "lyoner", "fleischk[äa]se", "aufschnitt", "chorizo", "pancetta", "prosciutto", "jambon", "saucisse", "saucisson", "lard" + E, "lardons"] },
+      codes: [], words: ["~speck", "~schinken", "~salami", "~wurst", "~w[üu]rst", "~cervelat", "~servela", "b[üu]ndnerfleisch", "trockenfleisch", "mostbr[öo]ckli", "landj[äa]ger", "lyoner", "fleischk[äa]se", "aufschnitt", "chorizo", "pancetta", "prosciutto", "jambon", "saucisse", "saucisson", "lard" + E, "lardons", "prosciutto", "pancetta", "salsicci", "bacon", "sausage", "ham" + E] },
 
     { id: "lecithin", level: "info", label: "Lecithin",
       why: "Natürlicher Emulgator, meist aus Soja oder Sonnenblumen. Gilt als mild, Studien bei CED fehlen weitgehend.",
@@ -294,11 +319,11 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     { id: "fodmap", level: "info", label: "FODMAP-reiche Zutaten",
       why: "Nur wichtig, wenn trotz Remission Blähungen oder Bauchschmerzen auftreten. Dann empfiehlt ECCO eine Low-FODMAP-Diät, am besten mit Ernährungsberatung.",
       codes: ["420", "421", "953", "965", "966", "967"],
-      words: ["~zwiebel", "~knoblauch", "~lauch", "~spargel", "inulin", "oligofruct", "~fructose", "~fruktose", "sorbit(?!an)", "mannit", "xylit", "maltit", "isomalt", "lactit", "honig", "oignon", "ail" + E, "poireau", "asperge"] },
+      words: ["~zwiebel", "~knoblauch", "~lauch", "~spargel", "inulin", "oligofruct", "~fructose", "~fruktose", "sorbit(?!an)", "mannit", "xylit", "maltit", "isomalt", "lactit", "honig", "oignon", "ail" + E, "poireau", "asperge", "cipoll", "aglio" + E, "miele" + E, "onion", "garlic", "honey" + E] },
     { id: "verarbeitet", level: "info", label: "Hinweise auf starke Verarbeitung",
       why: "ECCO und AGA empfehlen möglichst frische, wenig verarbeitete Lebensmittel.",
       codes: ["620", "621", "622", "623", "624", "625", "627", "631", "635", "102", "104", "110", "122", "124", "129", "133", "150c", "150d", "151", "155"],
-      words: ["geschmacksverst[äa]rker", "~glutamat", "exhausteur de go[ûu]t", "farbstoff", "colorant"] },
+      words: ["geschmacksverst[äa]rker", "~glutamat", "exhausteur de go[ûu]t", "farbstoff", "colorant", "exaltateur", "esaltatore", "flavour enhancer"] },
     { id: "nsar", level: "med", label: "Entzündungshemmende Schmerzmittel (NSAR)",
       why: "Bei Colitis ulcerosa zeigen neuere Studien kein klar erhöhtes Schubrisiko, die ECCO-Leitlinien empfehlen eine Abwägung im Einzelfall. Vor allem bei längerer oder regelmässiger Einnahme mit Ärztin oder Apotheke besprechen. Gele und Pflaster gelangen deutlich weniger ins Blut.",
       codes: [], words: ["ibuprofen", "dexibuprofen", "diclofenac", "naproxen", "mefenamins[äa]ure", "acide m[ée]f[ée]namique", "ketoprofen", "dexketoprofen", "indometacin", "acemetacin", "piroxicam", "meloxicam", "lornoxicam", "etoricoxib", "celecoxib", "parecoxib", "algifor", "irfen", "brufen", "voltaren", "olfen", "inflamac", "ponstan", "proxen", "aleve" + E, "arcoxia", "celebrex"] },
@@ -324,7 +349,7 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
   const RULE_BY_ID = {};
   RULES.forEach(function (r) { RULE_BY_ID[r.id] = r; });
 
-  const E_RE = /(?<![a-zäöü0-9])e\s?-?\s?(\d{3,4})\s?([a-f])?(?![0-9a-z])/g;
+  const E_RE = /(?<![a-zäöü0-9])e\s?[-‑–]?\s?(\d{3,4})\s?([a-f])?(?![0-9a-z])/g;
   const WORD_CHAR = new RegExp("[" + L + "\\-]");
 
   function wordAt(text, idx) {
@@ -334,7 +359,73 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     return text.slice(s, e).replace(/^-+|-+$/g, "");
   }
 
+  // Schreibweisen vereinheitlichen, Trennungen am Zeilenende auflösen, Spurenhinweise weglassen
+  function normalize(s) {
+    return String(s || "").normalize("NFC").replace(/\u00ad/g, "").replace(/-[ \t]*\n\s*(?=[a-zäöü])/g, "").replace(/\s+/g, " ")
+      .replace(/kann\s+(?:auch\s+)?(?:spuren|enthalten|andere|weitere|[^.;]{0,120}?\bspuren)[^.;]*?(?:enthalten|(?=[.;]|$))/gi, " ")
+      .replace(/kann\s+[^.;]{1,200}?\s+enthalten/gi, " ")
+      .replace(/(?:peut|può|puo)\s+conten[ei]re?[^.;]*/gi, " ").replace(/may\s+contain[^.;]*/gi, " ")
+      .replace(/spuren\s+von[^.;]*/gi, " ");
+  }
+
+  // ---------- Laktose ----------
+  const NO_PLANT = "(?<!(?:kokos|kokosnuss|mandel|soja|hafer|reis|erdnuss|cashew|haselnuss|nuss|dinkel|pflanzen|lupinen|hanf|erbsen|macadamia|quinoa|hirse)-?)";
+  const LAC = {
+    hoch: ["la[ck]tose", "lattosio", "milchzucker", "sucre de lait",
+      NO_PLANT + "milch(?!s[äa]ure|eiwei|protein|fett|frei|ferment|kalzium|calcium|mineral)",
+      "(?<!kokos-?)(?<!kokosnuss-?)rahm(?!en)", "(?<!kokos-?)(?<!soja-?)(?<!hafer-?)sahne", "schmand",
+      NO_PLANT + "jogh?urt(?![- ]?(?:alternative|ersatz|kultur))", NO_PLANT + "quark", B + "skyr", B + "kefir", "molke",
+      "(?:frisch|schmelz|h[üu]tten)k[äa]se", B + "ricotta", B + "cottage cheese", B + "mascarpone", B + "dulce de leche",
+      "(?<!prot[ée]ines? de )(?<!sans )" + B + "lait" + E + "(?! (?:de (?:coco|soja|riz|noisette)|d['’](?:amande|avoine)))",
+      "lactos[ée]rum", B + "cr[è]me(?! de (?:coco|riz|marron|tartre))", B + "cr[eè]me fra[iî]che", B + "fromages? (?:frais|blanc)", B + "yaourt", B + "s[ée]r[ée]" + E,
+      B + "latte" + E + "(?! (?:di (?:cocco|mandorl|soia|riso|avena)))", "siero di latte", B + "panna" + E, B + "yogh?urt(?![- ]?alternative)",
+      "(?<!(?:coconut|almond|soy|oat|rice) )" + B + "milk" + E, B + "whey", "(?<!(?:coconut|ice) )" + B + "cream" + E],
+    wenig: ["(?<!(?:kakao|erdnuss|shea|sheanuss|mandel|nuss|kokos|karit[ée]|cashew|haselnuss|cocoa|peanut|almond)[- ]?)butter(?!milch|s[äa]ure|nuss|nut|k[üu]rbis|r[üu]be|blume|bohne|scotch)",
+      B + "ghee", "milchfett", "(?<!(?:fleisch|leber|frisch|schmelz|h[üu]tten)-?)k[äa]se(?!rei|frei)", B + "mozzarella", "[ck]as[ée]in", "caseinat", "milcheiwei", "milchprotein",
+      "prot[ée]ines? de lait", B + "beurre(?! de (?:cacao|cacahu|karit))", B + "fromage(?! (?:frais|blanc))", B + "burro" + E + "(?! (?:di (?:cacao|arachidi|karit)))", B + "formaggi", B + "cheese",
+      B + "emmental", B + "gruy[eè]re", B + "sbrinz", B + "parmesan", B + "parmigiano", B + "grana padano", B + "appenzeller", B + "tilsiter", B + "raclette", B + "cheddar", B + "gouda", B + "pecorino", B + "brie" + E, B + "camembert", B + "feta" + E]
+  };
+  Object.keys(LAC).forEach(function (k) { LAC[k] = LAC[k].map(function (w) { return new RegExp(w, "g"); }); });
+  const FREE_RE = /(?:la[ck]tose|milchzucker)[- ]?frei\p{L}*|ohne (?:la[ck]tose|milchzucker)|sans lactose|senza lattosio|delattosat\p{L}*|lactose[- ]free|d[ée]lactos[ée]\p{L}*/giu;
+  const RIPE_NAME = /emmental|gruy[eè]re|sbrinz|parmesan|parmigiano|grana padano|appenzeller|tilsiter|raclette|cheddar|gouda|pecorino|vacherin|bergk[äa]se|alpk[äa]se|hartk[äa]se|halbhartk[äa]se|brie\b|camembert|weichk[äa]se/i;
+
+  function scan(list, text) {
+    const low = text.toLowerCase(), out = [];
+    list.forEach(function (re) {
+      re.lastIndex = 0; let m;
+      while ((m = re.exec(low)) !== null) { const w = wordAt(text, m.index) || m[0]; if (out.indexOf(w) === -1) out.push(w); if (!m[0].length) re.lastIndex++; }
+    });
+    return out;
+  }
+  // Ergebnis: {level: frei | hoch | wenig | keine, terms, note}
+  function lactose(item) {
+    const name = String(item.name || "").normalize("NFC");
+    let text = normalize(item.text);
+    if (item.lf || new RegExp(FREE_RE.source, "iu").test(name)) return { level: "frei", terms: [] };
+    // Mengenangaben wie "Laktose < 0,1 g" und Auslobungen einzelner Zutaten zählen nicht als Laktose
+    text = text.replace(/la[ck]tose(?:gehalt)?\s*:?\s*(?:<|unter|weniger als)\s*0[.,]1\s*g?/gi, " ");
+    text = text.replace(new RegExp("(?:" + FREE_RE.source + ")\\s+\\p{L}+", "giu"), " ").replace(FREE_RE, " ");
+    // Käse mit eigener Zutatenliste in Klammern: die Milch darin ist beim Reifen abgebaut
+    text = text.replace(/((?<!frisch|schmelz|hütten)käse|emmentaler|gruyère|sbrinz|parmesan|raclette|cheddar|gouda|mozzarella|fromage(?! (?:frais|blanc)))\s*\(([^()]*)\)/gi, function (m, head, inner) {
+      return /pulver|molke|rahm|sahne|laktose|lactose|milchzucker/i.test(inner) ? m : head;
+    });
+    const src = text.trim() ? text : name;
+    const hoch = scan(LAC.hoch, src), wenig = scan(LAC.wenig, src);
+    if (hoch.length) {
+      const onlyMilk = hoch.every(function (w) { return /^(?:\p{L}*milch|lait|latte|milk)$/iu.test(w); });
+      if (onlyMilk && RIPE_NAME.test(name) && !/fertig|sauce|pizza|chips|cracker|frisch|schmelz/i.test(name) && src.length < 260)
+        return { level: "wenig", terms: hoch, note: "Gereifter Käse: Der Milchzucker wird beim Reifen praktisch vollständig abgebaut." };
+      if (/\b(?:laktase|lactase|lattasi)\b/i.test(src))
+        return { level: "wenig", terms: hoch.concat(["Laktase"]), note: "Das Enzym Laktase ist zugesetzt und spaltet den Milchzucker. Ob das Produkt laktosefrei ist, steht auf der Packung." };
+      return { level: "hoch", terms: hoch };
+    }
+    if (wenig.length) return { level: "wenig", terms: wenig };
+    if (item.milk) return { level: "wenig", terms: ["Milch (als Allergen erfasst)"], note: "In der Datenbank ist Milch als Allergen erfasst, in der Zutatenliste wurde aber keine Milchzutat erkannt. Bitte die Packung prüfen." };
+    return { level: "keine", terms: [] };
+  }
+
   function evaluate(text) {
+    text = normalize(text);
     const low = text.toLowerCase();
     const hits = {};
     function add(id, term) {
@@ -398,17 +489,59 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     gruen: { cls: "v-gruen", tag: "Passt", text: "Keine Zusatzstoffe oder Zutaten gefunden, die bei Colitis ulcerosa gemieden oder eingeschränkt werden sollten." },
     orange: { cls: "v-orange", tag: "Einschränken", text: "Enthält Zutaten, die man bei Colitis ulcerosa eher reduzieren sollte. Gelegentlich ist das meist kein Problem." },
     rot: { cls: "v-rot", tag: "Meiden", text: "Enthält Zusatzstoffe, die nach aktuellen Empfehlungen gemieden werden sollten. Besser ein anderes Produkt wählen." },
-    med: { cls: "v-med", tag: "Mit Ärztin besprechen", text: "Enthält einen Wirkstoff, der bei chronisch entzündlichen Darmerkrankungen mit Ärztin oder Apotheke besprochen werden sollte. Das ist kein Verbot: Ob und wie lange er passt, ist eine individuelle Entscheidung." }
+    med: { cls: "v-med", tag: "Mit Ärztin besprechen", text: "Enthält einen Wirkstoff, der bei chronisch entzündlichen Darmerkrankungen mit Ärztin oder Apotheke besprochen werden sollte. Das ist kein Verbot: Ob und wie lange er passt, ist eine individuelle Entscheidung." },
+    unklar: { cls: "v-unklar", tag: "Nicht sicher prüfbar", text: "" }
   };
+  const PILLS = { gruen: ["p-gruen", "Passt"], orange: ["p-orange", "Einschränken"], rot: ["p-rot", "Meiden"], med: ["p-info", "Besprechen"], unklar: ["p-leer", "Unsicher"] };
+  const LAC_VIEW = {
+    hoch: { cls: "v-orange", pill: ["p-orange", "Laktose"], tag: "Enthält Laktose", text: "Mindestens eine Zutat enthält Milchzucker. Je weiter vorne sie in der Liste steht, desto mehr ist drin. Steht «laktosefrei» auf der Packung, gilt die Packung." },
+    wenig: { cls: "v-info", pill: ["p-info", "Wenig Laktose"], tag: "Meist wenig Laktose", text: "Diese Zutaten enthalten in der Regel nur wenig oder kaum Milchzucker. Viele Betroffene vertragen sie in üblichen Mengen, das ist aber individuell." },
+    frei: { cls: "v-gruen", pill: null, tag: "Laktosefrei deklariert", text: "Laktosefrei heisst in der Schweiz: weniger als 0,1 g Laktose pro 100 g." },
+    keine: { cls: "v-gruen", pill: null, tag: "Keine Laktose gefunden", text: "In der Zutatenliste wurde keine Zutat mit Milchzucker erkannt." }
+  };
+
+  const KEY_SET = "cu-check-einstellungen", KEY_LF = "cu-check-laktosefrei";
+  function lacOn() { return load(KEY_SET, {}).laktose === true; }
+  function fodmapOn() { return load(KEY_SET, {}).fodmap !== false; }
+  function itemId(item) { return item.code || item.text || item.name || ""; }
+
+  // Bewertet ein Produkt immer frisch, damit neue Regeln auch für den Verlauf gelten
+  function assess(item) {
+    const res = evaluate((item.text || "") + "\n" + (item.extra || "") + "\n" + (item.name || ""));
+    if (!fodmapOn()) res.found = res.found.filter(function (f) { return f.rule.id !== "fodmap"; });
+    if (item.vegan || /vegan|vegetari|végétari|pflanzlich|vegi\b/i.test(item.name || "")) {
+      res.found = res.found.filter(function (f) { return f.rule.id !== "rotfleisch" && f.rule.id !== "wurstwaren"; });
+      const lv = res.found.map(function (f) { return f.rule.level; });
+      res.verdict = lv.indexOf("rot") !== -1 ? "rot" : lv.indexOf("orange") !== -1 ? "orange" : "gruen";
+    }
+    if (res.found.some(function (f) { return f.rule.level === "med"; })) res.verdict = "med";
+    const isMed = /^7680\d{9}$/.test(item.code || "") || /filmtablette|\btabletten\b|arzneimittel|wirkstoff|\b\d+\s?mg\b.*(?:tablette|kapsel|dragee)/i.test((item.text || "") + " " + (item.name || ""));
+    if (res.verdict === "gruen") {
+      if (isMed) res.why = "Kein entzündungshemmendes Schmerzmittel (NSAR) erkannt. Andere Medikamente prüft die App nicht. Im Zweifel Ärztin oder Apotheke fragen.";
+      else if (!item.text || item.text === item.name) res.why = item.extra ? "Es sind nur Zusatzstoffe erfasst, die Zutatenliste fehlt. Für ein sicheres Ergebnis die Zutatenliste fotografieren." : "Ohne Zutatenliste lässt sich das Produkt nicht beurteilen. Bitte die Zutaten fotografieren oder eingeben.";
+      else if (item.foreign) res.why = "Die Zutatenliste ist in einer Sprache erfasst, die die App nicht prüfen kann. Bitte die deutsche Liste auf der Packung fotografieren.";
+      else if (item.unsure) res.why = "Es wurde nichts Kritisches gefunden, die Texterkennung war aber unsicher. Bitte den Text unten mit der Packung vergleichen.";
+      else if (item.old) res.why = "Dieses Produkt wurde mit einer älteren Version der App erfasst. Dabei konnte ein Teil der Zutatenliste verloren gehen. Bitte neu fotografieren oder die Liste prüfen und bestätigen.";
+      if (res.why) res.verdict = "unklar";
+    }
+    res.isMed = isMed;
+    if (lacOn()) {
+      const lf = load(KEY_LF, {})[itemId(item)] === true;
+      res.lac = lactose(Object.assign({}, item, { lf: item.lf || lf }));
+      res.lacMarked = lf;
+    }
+    return res;
+  }
+  let current = null;
 
   // item: {name, brand, code, image, text, extra, source}
   function render(item) {
     const out = $("ergebnis");
-    const full = (item.text || "") + (item.extra ? "\n" + item.extra : "");
-    if (!full.trim()) { out.innerHTML = ""; return null; }
-    const res = evaluate(full + (item.name ? "\n" + item.name : ""));
+    current = null;
+    if (!((item.text || "") + (item.extra || "")).trim()) { out.innerHTML = ""; return null; }
+    current = item;
+    const res = assess(item);
     const meds = res.found.filter(function (f) { return f.rule.level === "med"; });
-    if (meds.length) res.verdict = "med";
     const v = VERDICT[res.verdict];
     let html = "";
     if (item.code || item.image) {
@@ -417,8 +550,8 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
         (item.brand ? '<span>' + esc(item.brand) + '</span>' : '') +
         (item.code ? '<small>' + esc(item.code) + '</small>' : '') + '</div></div>';
     }
-    html += '<div class="verdict ' + v.cls + '"><span class="tag">' + v.tag + '</span>' +
-      (!item.code && item.name ? '<span class="what">' + esc(item.name) + '</span>' : '') + '<p>' + v.text + '</p></div>';
+    html += '<div class="verdict ' + v.cls + '">' + (res.lac && !res.isMed ? '<span class="what">Für Colitis ulcerosa:</span>' : '') + '<span class="tag">' + v.tag + '</span>' +
+      (!item.code && item.name ? '<span class="what">' + esc(item.name) + '</span>' : '') + '<p>' + esc(res.why || v.text) + '</p></div>' + lacCard(res, item);
     if (item.source) html += '<p class="source">' + esc(item.source) + '</p>';
     const main = res.found.filter(function (f) { return f.rule.level === "rot" || f.rule.level === "orange"; });
     const info = res.found.filter(function (f) { return f.rule.level === "info"; });
@@ -435,11 +568,29 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     if (info.length) html += '<h2>Gut zu wissen</h2>' + list(info);
     if (item.text) html += '<div class="panel"><h3>Zutaten</h3><p class="ingr">' + esc(item.text) + '</p></div>';
     else if (item.code) html += '<p class="hint">In der Datenbank fehlt die Zutatenliste, bewertet wurden nur die erfassten Zusatzstoffe. Für ein vollständiges Ergebnis die Zutatenliste fotografieren.</p>';
+    if (!item.example) html += '<div class="row"><button class="btn ghost" type="button" data-act="korrigieren">Angaben prüfen oder korrigieren</button>' +
+      (item.code && load(KEY_OWN, {})[item.code] ? '<button class="btn ghost" type="button" data-act="eigenLoeschen">Eigenen Eintrag löschen</button>' : '') + '</div>';
     out.innerHTML = html;
     return res.verdict;
   }
+  function lacCard(res, item) {
+    if (!res.lac) return "";
+    const l = res.lac, w = LAC_VIEW[l.level];
+    let tag = w.tag, text = l.note || w.text, cls = w.cls;
+    if (l.level === "keine" && res.why && !res.isMed) { tag = "Laktose: nicht sicher prüfbar"; text = "Es wurde nichts gefunden, die Angaben reichen aber nicht für eine sichere Aussage."; cls = "v-unklar"; }
+    if (res.isMed) {
+      if (l.level === "keine") { tag = "Laktose: Packungsbeilage prüfen"; text = "Viele Tabletten enthalten etwas Laktose als Hilfsstoff. Ob das hier so ist, steht in der Packungsbeilage oder weiss die Apotheke."; cls = "v-unklar"; }
+      else if (l.level === "hoch") text = "Laktose ist hier ein Hilfsstoff. Die Menge in Tabletten ist meist klein und wird oft vertragen. Verordnete Medikamente nicht selbst absetzen, sondern in der Apotheke nachfragen.";
+    }
+    return '<div class="verdict ' + cls + '" id="lacCard"><span class="tag tag-s">' + tag + '</span>' +
+      (l.terms.length ? '<div class="chips">' + l.terms.slice(0, 8).map(function (t) { return '<span class="chip">' + esc(t) + '</span>'; }).join("") + '</div>' : '') +
+      '<p>' + esc(text) + '</p>' +
+      (res.lacMarked ? '<button class="btn ghost" type="button" data-act="lfAus">Markierung «laktosefrei» entfernen</button>'
+        : (l.level === "hoch" || l.level === "wenig") && !res.isMed && !item.example ? '<button class="btn ghost" type="button" data-act="lfEin">Auf der Packung steht «laktosefrei»</button>' : '') + '</div>';
+  }
 
   function message(title, text, extraHtml) {
+    current = null;
     $("ergebnis").innerHTML = '<div class="verdict v-leer"><span class="tag" style="font-size:1.25rem">' + esc(title) + '</span><p>' + esc(text) + '</p>' + (extraHtml || "") + '</div>';
   }
   const FALLBACK_BTNS = '<div class="row"><button class="btn primary" type="button" data-act="lens" style="flex:1">Text aus Google Lens einfügen</button><label class="btn ghost" for="ocrFoto" style="flex:1">Zutatenliste fotografieren</label><button class="btn ghost" type="button" data-act="manuell" style="flex:1">Selbst eingeben</button></div>';
@@ -447,6 +598,20 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     const b = ev.target.closest('[data-act="manuell"]');
     if (b) { $("manuell").open = true; $("zutaten").focus(); }
     if (ev.target.closest('[data-act="lens"]')) pasteAndCheck();
+    const a = ev.target.closest("[data-act]"), act = a && a.dataset.act;
+    if (!current) return;
+    if (act === "lfEin" || act === "lfAus") {
+      const m = load(KEY_LF, {}); if (act === "lfEin") m[itemId(current)] = true; else delete m[itemId(current)];
+      store(KEY_LF, m); render(current); renderHist();
+    } else if (act === "korrigieren") {
+      const it = current;
+      setPending(""); editCode = it.code || ""; $("produkt").value = it.name || ""; $("zutaten").value = it.text || ""; autoName = "";
+      showBinding(); $("manuell").open = true; $("manuell").scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (act === "eigenLoeschen") {
+      const own = load(KEY_OWN, {}), code = current.code; delete own[code]; store(KEY_OWN, own); renderOwnInfo();
+      store(KEY_HIST, load(KEY_HIST, []).filter(function (h) { return h.code !== code; })); renderHist();
+      message("Eintrag gelöscht", "Beim nächsten Scan sucht die App das Produkt wieder in der Datenbank.");
+    }
   });
 
   // ---------- Speicher ----------
@@ -454,10 +619,18 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
   function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ohne Speicher weiter */ } }
   const KEY_HIST = "cu-check-verlauf", KEY_OWN = "cu-check-eigene";
 
-  function addHist(item, verdict) {
+  // Fotos und kopierte Texte aus Version 3 und 4 konnten abgeschnitten sein
+  function fromHist(h) {
+    const it = Object.assign({}, h);
+    if (it.name === "Ohne Namen") it.name = "";
+    if (!h.v && (!h.code || (!h.image && !h.extra && load(KEY_OWN, {})[h.code]))) it.old = true;
+    return it;
+  }
+  function addHist(item) {
     const id = item.code || item.text;
     const arr = load(KEY_HIST, []).filter(function (h) { return (h.code || h.text) !== id; });
-    arr.unshift({ name: item.name || "Ohne Namen", brand: item.brand || "", code: item.code || "", image: item.image || "", text: item.text || "", extra: item.extra || "", verdict: verdict, date: new Date().toISOString() });
+    arr.unshift({ name: item.name || "", brand: item.brand || "", code: item.code || "", image: item.image || "", text: item.text || "", extra: item.extra || "",
+      source: item.source || "", unsure: !!item.unsure, foreign: !!item.foreign, vegan: !!item.vegan, milk: !!item.milk, lf: !!item.lf, old: !!item.old, v: 5, date: new Date().toISOString() });
     store(KEY_HIST, arr.slice(0, 60));
     renderHist();
   }
@@ -466,25 +639,24 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     const ul = $("verlauf");
     $("verlaufLeeren").hidden = arr.length === 0;
     if (!arr.length) { ul.innerHTML = '<li class="hint">Geprüfte Produkte erscheinen hier. Gespeichert wird nur auf diesem Handy.</li>'; return; }
-    const pills = { gruen: ["p-gruen", "Passt"], orange: ["p-orange", "Einschränken"], rot: ["p-rot", "Meiden"], med: ["p-info", "Besprechen"] };
     ul.innerHTML = arr.map(function (h, i) {
-      const p = pills[h.verdict] || pills.gruen;
-      return '<li><button type="button" class="hist-item" data-i="' + i + '"><span>' + esc(h.name) +
-        '<small>' + (h.brand ? esc(h.brand) + ' · ' : '') + new Date(h.date).toLocaleDateString("de-CH") + '</small></span><span class="pill ' + p[0] + '">' + p[1] + '</span></button></li>';
+      const a = assess(fromHist(h)), p = PILLS[a.verdict], lp = a.lac && LAC_VIEW[a.lac.level].pill;
+      return '<li><button type="button" class="hist-item" data-i="' + i + '"><span>' + esc(h.name || "Ohne Namen") +
+        '<small>' + (h.brand ? esc(h.brand) + ' · ' : '') + new Date(h.date).toLocaleDateString("de-CH") + '</small></span><span class="pills"><span class="pill ' + p[0] + '">' + p[1] + '</span>' + (lp ? '<span class="pill ' + lp[0] + '">' + lp[1] + '</span>' : '') + '</span></button></li>';
     }).join("");
   }
   $("verlauf").addEventListener("click", function (ev) {
     const b = ev.target.closest(".hist-item");
     if (!b) return;
     const h = load(KEY_HIST, [])[Number(b.dataset.i)];
-    if (h) { render(h); toTop(); }
+    if (h) { render(fromHist(h)); toTop(); }
   });
   $("verlaufLeeren").addEventListener("click", function () { store(KEY_HIST, []); renderHist(); });
 
   function saveOwn(item) {
     if (!item.code) return;
     const own = load(KEY_OWN, {});
-    own[item.code] = { name: item.name || "", brand: item.brand || "", text: item.text || "", date: new Date().toISOString() };
+    own[item.code] = { name: item.name || "", brand: item.brand || "", text: item.text || "", unsure: !!item.unsure, v: 5, date: new Date().toISOString() };
     store(KEY_OWN, own);
     renderOwnInfo();
   }
@@ -521,26 +693,36 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
   });
 
   // ---------- Regelübersicht ----------
-  $("regeln").innerHTML = RULES.filter(function (r) { return !r.fallback; }).map(function (r) {
+  function renderRules() { $("regeln").innerHTML = RULES.filter(function (r) { return !r.fallback && (r.id !== "fodmap" || fodmapOn()); }).map(function (r) {
     const lv = LEVEL[r.level];
     const codes = r.codes.filter(function (c) { return !/[a-f]$/.test(c) || c === "407a"; });
     return '<div class="rule"><span class="pill ' + lv.pill + '">' + lv.name + '</span><strong>' + esc(r.label) +
       (codes.length ? ' <span style="font-weight:400;color:var(--muted)">(' + esc(codes.slice(0, 6).map(function (c) { return "E" + c; }).join(", ")) + (codes.length > 6 ? " …" : "") + ')</span>' : '') +
       '</strong><span class="desc">' + esc(r.why) + '</span></div>';
-  }).join("");
+  }).join(""); }
+  renderRules();
 
   // ---------- Suche ----------
-  let pendingCode = "";
-  function setPending(code, name) {
-    pendingCode = code || "";
-    $("pendingHint").textContent = pendingCode
-      ? "Das Ergebnis wird unter Strichcode " + pendingCode + " gespeichert und beim nächsten Scan sofort erkannt."
+  // pendingCode: Strichcode, der auf seine Zutatenliste wartet. editCode: Produkt, das gerade im Textfeld bearbeitet wird.
+  let pendingCode = "", editCode = "", autoName = "";
+  function showBinding() {
+    const c = pendingCode || editCode;
+    $("pendingHint").textContent = c
+      ? "Das Ergebnis wird unter Strichcode " + c + " gespeichert. Für ein anderes Produkt zuerst «Leeren» tippen."
       : "Falls ein Produkt nicht gefunden wird oder die Angaben unvollständig sind.";
-    if (name !== undefined) $("produkt").value = name;
+    $("bindBox").hidden = !pendingCode;
+    $("bindCode").textContent = pendingCode;
   }
+  function setPending(code, name) {
+    pendingCode = code || ""; editCode = "";
+    $("produkt").value = name || ""; $("zutaten").value = ""; autoName = name || "";
+    showBinding();
+  }
+  $("bindOff").addEventListener("click", function () { setPending(""); });
 
-  const FIELDS = "code,product_name,product_name_de,product_name_fr,brands,ingredients_text_de,ingredients_text_fr,ingredients_text_it,ingredients_text,additives_tags,image_front_small_url";
+  const FIELDS = "code,product_name,product_name_de,product_name_fr,brands,ingredients_text_de,ingredients_text_fr,ingredients_text_it,ingredients_text,additives_tags,image_front_small_url,ingredients_text_en,lang,labels_tags,allergens_tags";
 
+  let lookupNo = 0;
   async function lookup(code) {
     code = String(code).replace(/\D/g, "");
     if (code.length < 8) { message("Nummer unvollständig", "Bitte die ganze Nummer unter dem Strichcode eingeben (8 oder 13 Ziffern)."); return; }
@@ -548,8 +730,8 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     setPending("");
     const own = load(KEY_OWN, {})[code];
     if (own && own.text) {
-      const item = { name: own.name, brand: own.brand, code: code, text: own.text, source: "Aus euren selbst erfassten Produkten." };
-      const v = render(item); if (v) addHist(item, v);
+      const item = { name: own.name, brand: own.brand, code: code, text: own.text, unsure: !!own.unsure, old: !own.v, source: "Aus euren selbst erfassten Produkten." };
+      if (render(item)) addHist(item);
       return;
     }
     if (/^7680\d{9}$/.test(code)) {
@@ -557,18 +739,25 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
       message("Das ist ein Medikament", "Strichcodes, die mit 7680 beginnen, gehören zu Medikamenten in der Schweiz. Die App kann einen Hinweis zum Wirkstoff geben: Packungsaufschrift mit Google Lens kopieren, fotografieren oder den Namen eintippen, zum Beispiel «Algifor».", FALLBACK_BTNS);
       return;
     }
+    const mine = ++lookupNo;
     message("Suche läuft", "Produkt " + code + " wird in der Datenbank gesucht.");
     let j;
+    const ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, load(KEY_HIST, []).some(function (x) { return x.code === code; }) ? 4000 : 12000);
     try {
-      const r = await fetch("https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=" + FIELDS);
+      const r = await fetch("https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=" + FIELDS, { signal: ctl.signal });
       if (r.status === 404) j = { status: 0 };
       else if (!r.ok) throw new Error("HTTP " + r.status);
       else j = await r.json();
     } catch (e) {
+      if (mine !== lookupNo) return;
+      const h = load(KEY_HIST, []).find(function (x) { return x.code === code; });
+      if (h) { const it = fromHist(h); it.source = "Keine Verbindung zur Datenbank. Angezeigt wird der letzte Stand aus dem Verlauf vom " + new Date(h.date).toLocaleDateString("de-CH") + "."; render(it); return; }
       setPending(code, "");
       message("Keine Verbindung", "Die Produktdatenbank ist gerade nicht erreichbar. Du kannst die Zutatenliste fotografieren, das funktioniert auch ohne Datenbank.", FALLBACK_BTNS);
       return;
     }
+    finally { clearTimeout(timer); }
+    if (mine !== lookupNo) return;
     if (!j || j.status !== 1 || !j.product) {
       setPending(code, "");
       message("Nicht in der Datenbank", "Nummer " + code + " ist bei Open Food Facts noch nicht erfasst. Fotografiere die Zutatenliste, dann merkt sich die App das Produkt.",
@@ -576,7 +765,9 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
       return;
     }
     const p = j.product;
-    const text = (p.ingredients_text_de || p.ingredients_text_fr || p.ingredients_text_it || p.ingredients_text || "").trim();
+    const text = (p.ingredients_text_de || p.ingredients_text_fr || p.ingredients_text_it || p.ingredients_text_en || p.ingredients_text || "").trim();
+    const known = p.ingredients_text_de || p.ingredients_text_fr || p.ingredients_text_it || p.ingredients_text_en;
+    const labels = p.labels_tags || [];
     const extra = (p.additives_tags || []).map(function (t) {
       const m = /^en:e(\d{3,4})([a-f])?/.exec(t);
       return m ? "E" + m[1] + (m[2] || "") : "";
@@ -585,6 +776,9 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
       name: p.product_name_de || p.product_name || p.product_name_fr || "",
       brand: (p.brands || "").split(",")[0].trim(),
       code: code, image: p.image_front_small_url || "", text: text, extra: extra,
+      foreign: !!text && !known && ["de", "fr", "it", "en"].indexOf(p.lang) === -1,
+      vegan: labels.indexOf("en:vegan") !== -1 || labels.indexOf("en:vegetarian") !== -1,
+      lf: labels.indexOf("en:no-lactose") !== -1, milk: (p.allergens_tags || []).indexOf("en:milk") !== -1,
       source: "Quelle: Open Food Facts. Bitte im Zweifel mit der Packung vergleichen."
     };
     if (!text) {
@@ -594,8 +788,7 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
         return;
       }
     }
-    const v = render(item);
-    if (v) addHist(item, v);
+    if (render(item)) addHist(item);
     if (!text) $("ergebnis").insertAdjacentHTML("beforeend", FALLBACK_BTNS);
   }
 
@@ -782,12 +975,15 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
   });
 
   // ---------- Text aus Google Lens einfügen ----------
-  function checkText(text, source) {
-    const item = { name: $("produkt").value.trim() || (pendingCode ? "" : "Eingefügtes Produkt"), code: pendingCode, text: text, source: source };
-    $("zutaten").value = text;
-    const v = render(item);
-    if (v) { addHist(item, v); saveOwn(item); }
-    toTop();
+  function checkText(text, source, unsure) {
+    let name = $("produkt").value.trim();
+    if (!pendingCode && name === autoName) name = "";   // Name gehört noch zum vorherigen Produkt
+    const item = { name: name, code: pendingCode, text: text, source: source, unsure: !!unsure };
+    if (render(item)) { addHist(item); saveOwn(item); render(item); }
+    // Strichcode ist jetzt vergeben: das nächste Foto gehört zu einem neuen Produkt
+    editCode = pendingCode; pendingCode = "";
+    $("produkt").value = name; $("zutaten").value = text; autoName = name;
+    showBinding(); toTop();
   }
   async function pasteAndCheck() {
     let text = "";
@@ -854,7 +1050,7 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
     const start = t.search(/zutaten/i);
     if (start !== -1) {
       const rest = t.slice(start + 7);
-      const end = rest.search(/[il]?ngr[éeöo]dient|ingredienti|infos unter|aus nachhaltigem anbau|n[äa]hrwert|valeurs nutritives|mindestens haltbar|zu verbrauchen|aufbewahr|hergestellt|zubereitung|kann spuren/i);
+      const end = rest.search(/(?<!\p{L})[il]?ngr[éeöo]dient|ingredienti|infos unter|aus nachhaltigem anbau\.|n[äa]hrwert|valeurs nutritives|mindestens haltbar|zu verbrauchen|aufbewahr|hergestellt (?:in|f[üu]r|von)\b|(?<![\p{L}-])zubereitung\s*[:/]|kann spuren/iu);
       t = t.slice(start, end === -1 ? undefined : start + 7 + end).trim();
     }
     return t;
@@ -927,29 +1123,57 @@ details.panel summary { cursor: pointer; font-family: var(--font-display); font-
       const note = conf < 50
         ? "Per Foto gelesen, die Erkennung war unsicher. Bitte unbedingt mit der Packung vergleichen und Fehler unter «Zutaten selbst eingeben oder korrigieren» verbessern, oder Google Lens nutzen."
         : "Per Foto gelesen. Bitte kurz mit der Packung vergleichen und Fehler unter «Zutaten selbst eingeben oder korrigieren» verbessern.";
-      checkText(text, note);
+      checkText(text, note, conf < 50);
       $("manuell").open = true;
     } catch (e) {
       message("Texterkennung fehlgeschlagen", "Die Texterkennung konnte nicht geladen werden. Beim ersten Mal braucht es eine Internetverbindung. Bitte nochmals versuchen oder Google Lens nutzen.", FALLBACK_BTNS);
     } finally { cropBmp = null; ocrProgress = null; }
   });
 
-  // Fortschritt während des Ladens anzeigen
   // ---------- Manuelle Eingabe ----------
   $("pruefen").addEventListener("click", function () {
-    const item = { name: $("produkt").value.trim(), code: pendingCode, text: $("zutaten").value.trim() };
+    const item = { name: $("produkt").value.trim(), code: pendingCode || editCode, text: $("zutaten").value.trim() };
     if (!item.text && item.name) item.text = item.name;
     if (!item.text) { message("Keine Zutaten", "Bitte zuerst die Zutatenliste eingeben."); toTop(); return; }
-    const v = render(item);
-    if (v) { addHist(item, v); saveOwn(item); toTop(); }
+    if (render(item)) {
+      addHist(item); saveOwn(item); render(item);
+      editCode = item.code; pendingCode = ""; autoName = item.name; showBinding(); toTop();
+    }
   });
-  $("leeren").addEventListener("click", function () { $("produkt").value = ""; $("zutaten").value = ""; setPending(""); $("zutaten").focus(); });
+  $("leeren").addEventListener("click", function () { setPending(""); $("zutaten").focus(); });
 
   // ---------- Start ----------
   const hidden = document.createElement("div"); hidden.id = "reader-file"; hidden.hidden = true; document.body.appendChild(hidden);
-  renderHist(); renderOwnInfo();
+  $("setLaktose").checked = lacOn();
+  $("setLaktose").addEventListener("change", function () {
+    const s = load(KEY_SET, {}); s.laktose = this.checked; store(KEY_SET, s);
+    $("lacInfo").hidden = !this.checked;
+    renderHist(); if (current) render(current);
+  });
+  $("setFodmap").checked = fodmapOn();
+  $("setFodmap").addEventListener("change", function () {
+    const s = load(KEY_SET, {}); s.fodmap = this.checked; store(KEY_SET, s);
+    renderRules(); if (current) render(current);
+  });
+  // Offline-Start: sw.js speichert die App auf dem Handy
+  (async function () {
+    const info = $("offInfo");
+    if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+    try {
+      await navigator.serviceWorker.register("sw.js");
+      await navigator.serviceWorker.ready;
+      info.textContent = "Offline-Start: bereit. Neue Produkte brauchen weiterhin Empfang.";
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    } catch (e) {
+      if (navigator.onLine === false) return;
+      info.textContent = "Offline-Start: nicht eingerichtet (Datei sw.js fehlt oder konnte nicht geladen werden).";
+    }
+    info.hidden = false;
+  })();
+  $("lacInfo").hidden = !lacOn();
+  renderHist(); renderOwnInfo(); showBinding();
   if (!load(KEY_HIST, []).length) {
-    render({ name: "Beispiel: Knorr Gemüse-Bouillon Pulver", text: "Speisesalz, Zucker, Hefeextrakt, Stärke, 6% Zwiebeln, natives Olivenöl extra, 1% Karotten, 0,9% Spinat, Lauch, Tomaten, Spargeln, Liebstöckel, Petersilie, Curcuma, Knoblauch, Basilikum, Muskatnuss." });
+    render({ example: true, name: "Beispiel: Knorr Gemüse-Bouillon Pulver", text: "Speisesalz, Zucker, Hefeextrakt, Stärke, 6% Zwiebeln, natives Olivenöl extra, 1% Karotten, 0,9% Spinat, Lauch, Tomaten, Spargeln, Liebstöckel, Petersilie, Curcuma, Knoblauch, Basilikum, Muskatnuss." });
   } else {
     message("Bereit", "Scanne einen Strichcode, fotografiere eine Zutatenliste oder tippe auf ein Produkt im Verlauf.");
   }
